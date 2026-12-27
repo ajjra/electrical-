@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="ml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VoltCraft Studio • Electrical Wiring Designer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-soft: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --accent: #0ea5e9;
+      --accent-2: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --r: #ef4444;
+      --y: #eab308;
+      --b: #3b82f6;
+      --inv: #10b981;
+      --radius: 14px;
+      --shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.10), transparent 36%),
+        radial-gradient(circle at 90% 8%, rgba(37, 99, 235, 0.09), transparent 38%),
+        var(--bg-soft);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 17, 32, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      color: #fff;
+    }
+    .topbar-inner {
+      max-width: 1340px; margin: 0 auto; padding: 12px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo {
+      width: 40px; height: 40px; border-radius: 11px;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      display: grid; place-items: center; font-size: 1.2rem;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+    }
+    .brand h1 { margin: 0; font-size: 1.08rem; font-weight: 800; letter-spacing: -0.02em; }
+    .brand small { color: #94a3b8; font-size: 0.76rem; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    button, .btn, input, select {
+      font-family: inherit; font-size: 0.86rem; border-radius: 9px;
+      border: 1px solid var(--line); transition: 0.16s ease;
+    }
+    input, select { background: #fff; color: var(--ink); padding: 8px 11px; outline: none; }
+    input:focus, select:focus { border-color: var(--accent-2); box-shadow: 0 0 0 3px rgba(37,99,235,0.14); }
+    button, .btn {
+      background: linear-gradient(135deg, var(--accent-2), #1d4ed8);
+      color: #fff; border: none; padding: 8px 12px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    button:hover, .btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+    .btn-ghost { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); color: #e2e8f0; }
+    .btn-ok { background: linear-gradient(135deg, #10b981, #059669); }
+    .btn-warn { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    .btn-err { background: linear-gradient(135deg, #ef4444, #dc2626); }
+
+    /* Nav Pills */
+    .nav-wrap {
+      max-width: 1340px; margin: 16px auto 0; padding: 0 18px;
+    }
+    nav.tabs {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+      padding: 6px; display: flex; flex-wrap: wrap; gap: 6px; box-shadow: var(--shadow);
+    }
+    nav.tabs button {
+      background: transparent; color: var(--muted); border: none;
+      padding: 9px 14px; border-radius: 10px; font-weight: 600;
+    }
+    nav.tabs button.active {
+      background: var(--bg); color: #fff; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+    }
+
+    .container { max-width: 1340px; margin: 16px auto 56px; padding: 0 18px; display: grid; gap: 16px; }
+
+    /* Project Config */
+    .config-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 14px 16px; box-shadow: var(--shadow);
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px;
+    }
+    .field label { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; margin-bottom: 5px; }
+    .field input, .field select { width: 100%; }
+
+    /* KPI Grid */
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 15px 16px; box-shadow: var(--shadow); position: relative; overflow: hidden;
+    }
+    .kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent-2); }
+    .kpi.ok::before { background: var(--ok); }
+    .kpi.warn::before { background: var(--warn); }
+    .kpi.sky::before { background: var(--accent); }
+    .kpi small { color: var(--muted); font-size: 0.78rem; font-weight: 600; display: block; }
+    .kpi strong { font-size: 1.42rem; font-weight: 800; letter-spacing: -0.02em; display: block; margin-top: 4px; }
+    .kpi span { color: var(--muted); font-size: 0.76rem; }
+
+    /* Phase Balance Bar */
+    .balance-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 14px 16px; box-shadow: var(--shadow);
+    }
+    .balance-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 8px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; margin-bottom: 5px; }
+    .bar-track { height: 9px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.25s ease; }
+
+    /* Cards & Forms */
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 18px; box-shadow: var(--shadow); overflow-x: auto;
+    }
+    .card-title { margin: 0 0 14px; font-size: 1rem; font-weight: 700; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 9px; }
+
+    /* Rooms */
+    .rooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+    .room-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 15px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;
+    }
+    .room-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+    .room-top h3 { margin: 0; font-size: 0.98rem; font-weight: 700; }
+    .room-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+    .load-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: var(--surface-2); border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px;
+      font-size: 0.84rem;
+    }
+    .load-row small { color: var(--muted); display: block; font-size: 0.73rem; }
+
+    /* Tables & Pills */
+    table { width: 100%; border-collapse: collapse; min-width: 840px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); font-size: 0.86rem; }
+    th { background: var(--surface-2); color: #334155; font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
+    .pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; color: #fff; }
+    .p-R { background: var(--r); } .p-Y { background: #ca8a04; } .p-B { background: var(--b); } .p-1PH { background: #0284c7; }
+    .s-GRID { background: #334155; } .s-INVERTER { background: var(--inv); } .s-SOLAR { background: #ea580c; }
+    .ok-txt { color: #059669; font-weight: 700; } .err-txt { color: #dc2626; font-weight: 700; }
+
+    /* Visual DB Enclosure */
+    .enclosure {
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 2px solid #334155; border-radius: 18px; padding: 20px; color: #f8fafc;
+      box-shadow: 0 22px 45px -16px rgba(2, 6, 23, 0.55);
+    }
+    .enc-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid rgba(148,163,184,0.2); margin-bottom: 14px; }
+    .bus-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .bus-pill { padding: 9px 12px; border-radius: 10px; font-weight: 700; font-size: 0.84rem; text-align: center; }
+    .enc-grid { display: grid; grid-template-columns: 265px 1fr; gap: 16px; }
+    @media (max-width: 860px) { .enc-grid { grid-template-columns: 1fr; } }
+    .rail { background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(148,163,184,0.22); border-radius: 12px; padding: 14px; }
+    .rail-title { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; margin: 0 0 10px; font-weight: 700; }
+    .mcb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(154px, 1fr)); gap: 11px; }
+    .mcb {
+      background: #f8fafc; color: #0f172a; border-radius: 11px; padding: 11px;
+      border-top: 6px solid #64748b; display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.18);
+    }
+    .mcb.b-R { border-top-color: var(--r); } .mcb.b-Y { border-top-color: var(--y); } .mcb.b-B { border-top-color: var(--b); } .mcb.b-1PH { border-top-color: #0284c7; }
+    .mcb.inv-ring { box-shadow: inset 0 0 0 2px var(--inv), 0 6px 14px rgba(0,0,0,0.2); }
+    .mcb.is-off { opacity: 0.56; background: #cbd5e1; }
+    .sw { width: 100%; margin-top: 9px; padding: 6px; font-size: 0.76rem; border-radius: 7px; }
+    .sw.on { background: #10b981; } .sw.off { background: #ef4444; }
+
+    /* Engineering Cards */
+    .eng-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .eng-box {
+      background: linear-gradient(180deg, #f8fafc, #ffffff);
+      border: 1px solid var(--line); border-top: 4px solid var(--accent-2);
+      border-radius: 12px; padding: 14px; font-size: 0.88rem; line-height: 1.55;
+    }
+
+    .hidden { display: none !important; }
+    .sld-box { overflow-x: auto; text-align: center; padding: 8px 0; }
+
+    @media print {
+      .topbar, .nav-wrap, .config-card, .no-print { display: none !important; }
+      body { background: #fff; }
+      .card, .enclosure, .kpi { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">⚡</div>
+        <div>
+          <h1>VoltCraft Electrical Studio</h1>
+          <small>1PH / 3PH Load Design • DB Board • SLD • BoQ</small>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn-warn" id="autoBalanceBtn">⚖️ Balance Phases</button>
+        <button class="btn-ok" onclick="window.print()">🖨️ Print / PDF</button>
+        <button class="btn-ghost" id="csvBtn">CSV</button>
+        <button class="btn-ghost" id="exportBtn">JSON</button>
+        <label class="btn btn-ghost">Import <input type="file" id="importInput" accept=".json" hidden /></label>
+        <button class="btn-err" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="nav-wrap">
+    <nav class="tabs">
+      <button class="active" data-tab="rooms">🏠 Rooms & Loads</button>
+      <button data-tab="circuits">📋 Circuit Schedule</button>
+      <button data-tab="board">🎛️ DB Board</button>
+      <button data-tab="sld">📐 SLD Diagram</button>
+      <button data-tab="boq">📦 BoQ & Sizing</button>
+    </nav>
+  </div>
+
+  <main class="container">
+    <section class="config-card">
+      <div class="field"><label>Project Name</label><input id="pName" /></div>
+      <div class="field">
+        <label>Supply System</label>
+        <select id="pSupply">
+          <option value="3PH">3-Phase (415V 4W)</option>
+          <option value="1PH">1-Phase (230V 2W)</option>
+        </select>
+      </div>
+      <div class="field"><label>Diversity Factor</label><input id="pDiversity" type="number" min="0.4" max="1" step="0.05" /></div>
+      <div class="field"><label>Backup Hours</label><input id="pBackupHrs" type="number" min="1" max="12" step="0.5" /></div>
+      <div class="field">
+        <label>Battery Bus</label>
+        <select id="pBattVolt">
+          <option value="12">12V</option>
+          <option value="24">24V</option>
+          <option value="48">48V</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="kpis" id="kpis"></section>
+
+    <section class="balance-card" id="balanceCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+        <strong style="font-size:0.92rem">Phase Balance Monitor</strong>
+        <span id="balanceStatus" style="font-size:0.8rem;color:var(--muted)"></span>
+      </div>
+      <div class="balance-bars" id="balanceBars"></div>
+    </section>
+
+    <!-- TAB 1: ROOMS -->
+    <div id="tab-rooms">
+      <section class="card no-print" style="margin-bottom:14px">
+        <h2 class="card-title">➕ പുതിയ റൂം ചേർക്കുക</h2>
+        <form id="roomForm" class="form-grid">
+          <input name="name" placeholder="Room (e.g. Dining)" required />
+          <input name="floor" placeholder="Floor (e.g. Ground)" required />
+          <input name="distance" type="number" min="2" placeholder="Distance from DB (m)" required />
+          <button type="submit">Add Room</button>
+        </form>
+      </section>
+
+      <section class="card no-print" style="margin-bottom:14px">
+        <h2 class="card-title">🔌 റൂമിലേക്ക് ലോഡ് ചേർക്കുക</h2>
+        <form id="loadForm" class="form-grid">
+          <select name="roomId" id="loadRoomSelect" required></select>
+          <select id="loadPreset">
+            <option value="Custom|100|LIGHTING|INVERTER">Custom Preset</option>
+            <option value="LED Bulb (12W)|12|LIGHTING|INVERTER">LED Bulb (12W)</option>
+            <option value="BLDC Fan (32W)|32|LIGHTING|INVERTER">BLDC Fan (32W)</option>
+            <option value="Ceiling Fan (75W)|75|LIGHTING|INVERTER">Ceiling Fan (75W)</option>
+            <option value="6A Socket (150W)|150|SOCKET|INVERTER">6A Socket (150W)</option>
+            <option value="Fridge (250W)|250|SOCKET|INVERTER">Fridge (250W)</option>
+            <option value="16A Socket (1000W)|1000|SOCKET|GRID">16A Socket (1000W)</option>
+            <option value="1.5T Inverter AC (1600W)|1600|AC|GRID">1.5T AC (1600W)</option>
+            <option value="Water Heater (2000W)|2000|HEAVY|GRID">Heater (2000W)</option>
+            <option value="1HP Pump (950W)|950|HEAVY|SOLAR">1HP Pump (950W)</option>
+          </select>
+          <input name="label" id="loadLabel" placeholder="Load name" required />
+          <input name="qty" type="number" min="1" value="1" placeholder="Qty" required />
+          <input name="watts" id="loadWatts" type="number" min="1" placeholder="Watts" required />
+          <select id="loadCat">
+            <option value="LIGHTING">Lighting</option>
+            <option value="SOCKET">Socket</option>
+            <option value="AC">AC</option>
+            <option value="HEAVY">Heavy</option>
+          </select>
+          <select id="loadSource">
+            <option value="GRID">GRID</option>
+            <option value="INVERTER">INVERTER</option>
+            <option value="SOLAR">SOLAR</option>
+          </select>
+          <button type="submit">Add Load</button>
+        </form>
+      </section>
+
+      <div class="rooms-grid" id="roomsGrid"></div>
+    </div>
+
+    <!-- TAB 2: SCHEDULE -->
+    <div id="tab-circuits" class="hidden">
+      <section class="card">
+        <h2 class="card-title">Auto-Calculated Circuit Schedule</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Way</th><th>Room & Loads</th><th>Phase</th><th>Source</th>
+              <th>Watts</th><th>Current</th><th>Breaker</th><th>Cable</th><th>Conduit</th><th>V-Drop</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </section>
+    </div>
+
+    <!-- TAB 3: DB BOARD -->
+    <div id="tab-board" class="hidden">
+      <section class="enclosure">
+        <div class="enc-head">
+          <div>
+            <strong id="dbTitle" style="font-size:1.05rem">MDB-01</strong>
+            <div id="dbSub" style="font-size:0.82rem;color:#94a3b8"></div>
+          </div>
+          <div style="font-size:0.8rem;color:#cbd5e1">🟢 Green Ring = Inverter Backup</div>
+        </div>
+        <div class="bus-strip" id="busStrip"></div>
+        <div class="enc-grid">
+          <div class="rail" id="incomerRail"></div>
+          <div class="rail">
+            <p class="rail-title">Outgoing MCB / RCBO Ways</p>
+            <div class="mcb-grid" id="mcbGrid"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 4: SLD -->
+    <div id="tab-sld" class="hidden">
+      <section class="card">
+        <h2 class="card-title">Single Line Diagram (SLD)</h2>
+        <div class="sld-box" id="sldBox"></div>
+      </section>
+    </div>
+
+    <!-- TAB 5: BOQ -->
+    <div id="tab-boq" class="hidden">
+      <section class="card" style="margin-bottom:14px">
+        <h2 class="card-title">Engineering Sizing Summary</h2>
+        <div class="eng-grid" id="engGrid"></div>
+      </section>
+      <section class="card">
+        <h2 class="card-title">Bill of Quantities (BoQ)</h2>
+        <table>
+          <thead><tr><th>Item / Spec</th><th>Estimated Qty</th><th>Notes</th></tr></thead>
+          <tbody id="boqBody"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const KEY = "voltcraft_studio_v1";
+    const DEFAULT_STATE = {
+      project: { name: "Residence Project", supply: "3PH", diversity: 0.7, backupHrs: 4, battVolt: 24 },
+      rooms: [
+        { id: 1, name: "Living Hall", floor: "Ground", distance: 10, phase: "R", loads: [
+          { id: 1, label: "LED Bulb (12W)", qty: 4, watts: 12, category: "LIGHTING", source: "INVERTER" },
+          { id: 2, label: "BLDC Fan (32W)", qty: 2, watts: 32, category: "LIGHTING", source: "INVERTER" },
+          { id: 3, label: "6A Socket (150W)", qty: 2, watts: 150, category: "SOCKET", source: "INVERTER" }
+        ]},
+        { id: 2, name: "Kitchen", floor: "Ground", distance: 14, phase: "Y", loads: [
+          { id: 4, label: "Fridge (250W)", qty: 1, watts: 250, category: "SOCKET", source: "INVERTER" },
+          { id: 5, label: "16A Socket (1000W)", qty: 2, watts: 1000, category: "SOCKET", source: "GRID" }
+        ]},
+        { id: 3, name: "Bedroom 1", floor: "First", distance: 18, phase: "B", loads: [
+          { id: 6, label: "LED Bulb (12W)", qty: 3, watts: 12, category: "LIGHTING", source: "INVERTER" },
+          { id: 7, label: "1.5T AC (1600W)", qty: 1, watts: 1600, category: "AC", source: "GRID" }
+        ]}
+      ],
+      offWays: []
+    };
+
+    let state = JSON.parse(localStorage.getItem(KEY) || "null") || structuredClone(DEFAULT_STATE);
+    const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); render(); };
+
+    function buildCircuits() {
+      const out = [];
+      let n = 1;
+      state.rooms.forEach(room => {
+        const map = {};
+        room.loads.forEach(l => {
+          const k = `${l.category}|${l.source}`;
+          if (!map[k]) map[k] = { category: l.category, source: l.source, watts: 0, items: [] };
+          map[k].watts += l.qty * l.watts;
+          map[k].items.push(`${l.qty}× ${l.label}`);
+        });
+        Object.values(map).forEach(g => {
+          const way = `W${n++}`;
+          const pf = g.category === "LIGHTING" ? 0.95 : 0.85;
+          const amps = g.watts / (230 * pf);
+          const breakerAmps = [6,10,16,20,25,32,40].find(a => a >= amps * 1.25) || 40;
+          const breakerType = (g.category === "SOCKET" || g.category === "HEAVY") ? "RCBO" : (g.category === "AC" ? "DP MCB" : "MCB");
+          let wire = 1.5;
+          if (breakerAmps >= 16 || g.category === "SOCKET") wire = 2.5;
+          if (breakerAmps >= 20 && (g.category === "AC" || g.category === "HEAVY")) wire = 4.0;
+          if (breakerAmps >= 32) wire = 6.0;
+          const mv = wire <= 1.5 ? 29 : wire <= 2.5 ? 18 : wire <= 4 ? 11 : 7.3;
+          const vDrop = ((mv * amps * (room.distance || 10)) / 1000 / 230) * 100;
+          out.push({
+            way, roomId: room.id, roomName: room.name, floor: room.floor, distance: room.distance || 10,
+            category: g.category, source: g.source, phase: state.project.supply === "1PH" ? "1PH" : room.phase,
+            watts: g.watts, amps, breakerType, breakerAmps, wire, conduit: wire >= 4 ? "25mm PVC" : "20mm PVC",
+            vDrop, items: g.items.join(", "), on: !state.offWays.includes(way)
+          });
+        });
+      });
+      return out;
+    }
+
+    function render() {
+      document.getElementById("pName").value = state.project.name;
+      document.getElementById("pSupply").value = state.project.supply;
+      document.getElementById("pDiversity").value = state.project.diversity;
+      document.getElementById("pBackupHrs").value = state.project.backupHrs;
+      document.getElementById("pBattVolt").value = String(state.project.battVolt);
+
+      const circuits = buildCircuits();
+      const active = circuits.filter(c => c.on);
+      const totalW = active.reduce((s,c)=>s+c.watts,0);
+      const demandW = totalW * (state.project.diversity || 0.7);
+      const invW = active.filter(c=>c.source==="INVERTER").reduce((s,c)=>s+c.watts,0);
+      const mainA = state.project.supply === "1PH" ? demandW/(230*0.85) : demandW/(1.732*415*0.85);
+      const mainB = [16,20,25,32,40,63,80,100].find(a=>a>=mainA*1.25) || 100;
+      const poles = state.project.supply === "1PH" ? "2P" : "4P";
+
+      document.getElementById("kpis").innerHTML = `
+        <div class="kpi sky"><small>Connected Load</small><strong class="mono">${(totalW/1000).toFixed(2)} kW</strong><span>${totalW} W across ${state.rooms.length} rooms</span></div>
+        <div class="kpi"><small>Demand Load (${Math.round(state.project.diversity*100)}%)</small><strong class="mono">${(demandW/1000).toFixed(2)} kW</strong><span>Main Breaker: ${mainB}A ${poles}</span></div>
+        <div class="kpi ok"><small>Inverter Load</small><strong class="mono">${invW} W</strong><span>Min. ${Math.ceil((invW/0.8)/100)*100} VA Inverter</span></div>
+        <div class="kpi warn"><small>Outgoing Circuits</small><strong class="mono">${circuits.length} Ways</strong><span>${active.length} active right now</span></div>
+      `;
+
+      const pLoad = { R: 0, Y: 0, B: 0, "1PH": 0 };
+      active.forEach(c => pLoad[c.phase] = (pLoad[c.phase] || 0) + c.watts);
+      const maxP = Math.max(1, pLoad.R, pLoad.Y, pLoad.B, pLoad["1PH"]);
+
+      if (state.project.supply === "1PH") {
+        document.getElementById("balanceStatus").textContent = "Single Phase Mode (230V)";
+        document.getElementById("balanceBars").innerHTML = `
+          <div><div class="bar-head"><span>L1 Live</span><span class="mono">${pLoad["1PH"]} W (${(pLoad["1PH"]/230).toFixed(1)}A)</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:100%;background:#0284c7"></div></div></div>`;
+      } else {
+        const diff = Math.max(pLoad.R,pLoad.Y,pLoad.B) - Math.min(pLoad.R,pLoad.Y,pLoad.B);
+        document.getElementById("balanceStatus").innerHTML = diff < 1200
+          ? `<span class="ok-txt">Well Balanced (Δ ${diff} W)</span>`
+          : `<span class="err-txt">Imbalanced (Δ ${diff} W) — Click Balance Phases</span>`;
+        document.getElementById("balanceBars").innerHTML = [["R","var(--r)"],["Y","var(--y)"],["B","var(--b)"]].map(([p,col])=>`
+          <div><div class="bar-head"><span>${p} Phase</span><span class="mono">${pLoad[p]} W (${(pLoad[p]/230).toFixed(1)}A)</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${(pLoad[p]/maxP)*100}%;background:${col}"></div></div></div>
+        `).join("");
+      }
+
+      const sel = document.getElementById("loadRoomSelect");
+      const prev = sel.value;
+      sel.innerHTML = state.rooms.map(r=>`<option value="${r.id}">${r.name} (${r.floor})</option>`).join("");
+      if (state.rooms.some(r=>String(r.id)===prev)) sel.value = prev;
+
+      document.getElementById("roomsGrid").innerHTML = state.rooms.map(r => {
+        const rw = r.loads.reduce((s,l)=>s+l.qty*l.watts,0);
+        return `
+          <div class="room-card">
+            <div class="room-top">
+              <div>
+                <h3>${r.name}</h3>
+                <div class="room-sub">${r.floor} • ${r.distance}m • <strong class="mono">${rw} W</strong></div>
+              </div>
+              <div style="display:flex;gap:5px;align-items:center" class="no-print">
+                ${state.project.supply === "3PH" ? `
+                  <select onchange="setPhase(${r.id},this.value)" style="padding:4px 6px;font-size:0.76rem">
+                    <option value="R" ${r.phase==="R"?"selected":""}>R</option>
+                    <option value="Y" ${r.phase==="Y"?"selected":""}>Y</option>
+                    <option value="B" ${r.phase==="B"?"selected":""}>B</option>
+                  </select>` : `<span class="pill p-1PH">1PH</span>`}
+                <button class="btn-err" style="padding:4px 8px;font-size:0.75rem" onclick="delRoom(${r.id})">✕</button>
+              </div>
+            </div>
+            ${r.loads.map(l => `
+              <div class="load-row">
+                <div><strong>${l.qty}× ${l.label}</strong><small class="mono">${l.qty*l.watts}W • ${l.category} • ${l.source}</small></div>
+                <button class="btn-ghost no-print" style="color:#334155;border-color:#cbd5e1;padding:3px 8px;font-size:0.74rem" onclick="delLoad(${r.id},${l.id})">Remove</button>
+              </div>
+            `).join("") || `<div class="room-sub">No loads added yet.</div>`}
+          </div>`;
+      }).join("");
+
+      document.getElementById("scheduleBody").innerHTML = circuits.map(c => `
+        <tr>
+          <td class="mono"><strong>${c.way}</strong></td>
+          <td><strong>${c.roomName}</strong> <small style="color:var(--muted)">(${c.distance}m)</small><br><small style="color:var(--muted)">${c.items}</small></td>
+          <td><span class="pill p-${c.phase}">${c.phase}</span></td>
+          <td><span class="pill s-${c.source}">${c.source}</span></td>
+          <td class="mono">${c.watts} W</td>
+          <td class="mono">${c.amps.toFixed(1)} A</td>
+          <td class="mono">${c.breakerType} ${c.breakerAmps}A</td>
+          <td class="mono">${c.wire} mm²</td>
+          <td class="mono">${c.conduit}</td>
+          <td class="mono ${c.vDrop>3?"err-txt":"ok-txt"}">${c.vDrop.toFixed(2)}%</td>
+        </tr>`).join("");
+
+      document.getElementById("dbTitle").textContent = `${state.project.name} • MDB-01`;
+      document.getElementById("dbSub").textContent = `${state.project.supply==="1PH"?"230V 1-Phase":"415V 3-Phase"} • Incomer ${mainB}A ${poles} • 30mA RCCB • SPD`;
+      document.getElementById("busStrip").innerHTML = state.project.supply === "1PH"
+        ? `<div class="bus-pill p-1PH">L1 BUS: ${pLoad["1PH"]} W</div>`
+        : [["R","p-R"],["Y","p-Y"],["B","p-B"]].map(([p,cls])=>`<div class="bus-pill ${cls}">${p} BUS: ${pLoad[p]} W (${(pLoad[p]/230).toFixed(1)}A)</div>`).join("");
+
+      document.getElementById("incomerRail").innerHTML = `
+        <p class="rail-title">Incomer & Protection</p>
+        <div class="mcb b-R" style="margin-bottom:9px"><strong>MAIN ISOLATOR</strong><small class="mono">${mainB}A ${poles} • ${state.project.supply==="1PH"?"230V":"415V"}</small></div>
+        <div class="mcb b-Y" style="margin-bottom:9px"><strong>RCCB / ELCB</strong><small class="mono">${mainB}A ${poles} • 30mA</small></div>
+        <div class="mcb b-B" style="margin-bottom:9px"><strong>SPD TYPE-2</strong><small>Surge Protection</small></div>
+        <div class="mcb inv-ring"><strong>INVERTER BUS</strong><small class="mono">${invW} W Backup</small></div>`;
+
+      document.getElementById("mcbGrid").innerHTML = circuits.map(c => `
+        <div class="mcb b-${c.phase} ${c.source==="INVERTER"?"inv-ring":""} ${c.on?"":"is-off"}">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:0.72rem;font-weight:800" class="mono"><span>${c.way}•${c.phase}</span><span>${c.source}</span></div>
+            <div style="font-weight:700;font-size:0.85rem;margin:4px 0">${c.roomName}</div>
+            <div style="font-size:0.73rem;color:#475569" class="mono">${c.breakerType} ${c.breakerAmps}A<br>${c.wire}mm² • ${c.watts}W</div>
+          </div>
+          <button class="sw ${c.on?"on":"off"}" onclick="toggleWay('${c.way}')">${c.on?"ON":"OFF / TRIP"}</button>
+        </div>`).join("");
+
+      const svgW = Math.max(820, circuits.length * 130 + 80);
+      const nodes = circuits.map((c,i) => {
+        const x = 50 + i*125;
+        const col = c.phase==="R"?"#ef4444":c.phase==="Y"?"#ca8a04":c.phase==="B"?"#2563eb":"#0284c7";
+        return `<line x1="${x+52}" y1="146" x2="${x+52}" y2="190" stroke="${col}" stroke-width="3"/>
+          <rect x="${x}" y="190" width="104" height="84" rx="9" fill="#f8fafc" stroke="${col}" stroke-width="2.5"/>
+          <text x="${x+52}" y="211" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">${c.way} (${c.phase})</text>
+          <text x="${x+52}" y="229" text-anchor="middle" font-size="10" fill="#334155">${c.breakerType} ${c.breakerAmps}A</text>
+          <text x="${x+52}" y="246" text-anchor="middle" font-size="10" fill="#475569">${c.wire}mm² • ${c.distance}m</text>
+          <text x="${x+52}" y="264" text-anchor="middle" font-size="10" font-weight="bold" fill="#0f172a">${c.watts}W</text>`;
+      }).join("");
+      document.getElementById("sldBox").innerHTML = `<svg width="${svgW}" height="300" viewBox="0 0 ${svgW} 300" xmlns="http://www.w3.org/2000/svg">
+        <rect x="${svgW/2-135}" y="12" width="270" height="42" rx="9" fill="#0f172a"/>
+        <text x="${svgW/2}" y="38" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">Supply ${state.project.supply==="1PH"?"230V 1-Ph":"415V 3-Ph"}</text>
+        <line x1="${svgW/2}" y1="54" x2="${svgW/2}" y2="82" stroke="#0f172a" stroke-width="3"/>
+        <rect x="${svgW/2-165}" y="82" width="330" height="42" rx="9" fill="#1e293b"/>
+        <text x="${svgW/2}" y="108" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">${mainB}A ${poles} Isolator • 30mA RCCB • SPD</text>
+        <line x1="${svgW/2}" y1="124" x2="${svgW/2}" y2="146" stroke="#0f172a" stroke-width="3"/>
+        <line x1="70" y1="146" x2="${svgW-70}" y2="146" stroke="#334155" stroke-width="5"/>${nodes}</svg>`;
+
+      const battAh = Math.ceil((invW * state.project.backupHrs) / (state.project.battVolt * 0.8));
+      const mainCable = mainB<=32?"6 mm²":mainB<=40?"10 mm²":mainB<=63?"16 mm²":"25 mm²";
+      document.getElementById("engGrid").innerHTML = `
+        <div class="eng-box"><strong>Sanctioned Load</strong><br>Connected: ${(totalW/1000).toFixed(2)} kW<br>Demand: ${(demandW/1000).toFixed(2)} kW<br>Suggested: <b>${demandW>5000?"3-Phase":state.project.supply}</b></div>
+        <div class="eng-box"><strong>Service & Earthing</strong><br>Main Cable: <b>${mainCable} (${poles})</b><br>Earth Pits: <b>${state.project.supply==="1PH"?"2 Nos.":"3 Nos."}</b></div>
+        <div class="eng-box"><strong>Inverter & Battery</strong><br>Inverter: <b>${Math.ceil((invW/0.8)/100)*100} VA</b><br>Battery (${state.project.battVolt}V, ${state.project.backupHrs}h): <b>${battAh} Ah</b></div>`;
+
+      const wireM = {}, breakers = {}, conduits = {};
+      circuits.forEach(c => {
+        wireM[c.wire] = (wireM[c.wire]||0) + c.distance*3*1.15;
+        const bk = `${c.breakerType} ${c.breakerAmps}A`;
+        breakers[bk] = (breakers[bk]||0) + 1;
+        conduits[c.conduit] = (conduits[c.conduit]||0) + c.distance*1.1;
+      });
+      document.getElementById("boqBody").innerHTML = [
+        `<tr><td>${mainB}A ${poles} Isolator / MCCB</td><td class="mono">1 No.</td><td>Main Incomer</td></tr>`,
+        `<tr><td>${mainB}A ${poles} 30mA RCCB</td><td class="mono">1 No.</td><td>Earth Leakage</td></tr>`,
+        `<tr><td>Type-2 SPD</td><td class="mono">1 No.</td><td>Surge Protection</td></tr>`,
+        ...Object.entries(breakers).map(([k,v])=>`<tr><td>${k}</td><td class="mono">${v} Nos.</td><td>Outgoing</td></tr>`),
+        ...Object.entries(wireM).sort((a,b)=>a[0]-b[0]).map(([s,m])=>`<tr><td>Cu PVC Wire ${s} mm²</td><td class="mono">${Math.ceil(m)} m (${Math.ceil(m/90)} coils)</td><td>90m coil + 15% slack</td></tr>`),
+        ...Object.entries(conduits).map(([k,m])=>`<tr><td>${k} Conduit</td><td class="mono">${Math.ceil(m)} m (${Math.ceil(m/3)} pipes)</td><td>3m pipe</td></tr>`)
+      ].join("");
+    }
+
+    [["pName","name"],["pSupply","supply"],["pDiversity","diversity"],["pBackupHrs","backupHrs"],["pBattVolt","battVolt"]].forEach(([id,k])=>{
+      document.getElementById(id).addEventListener("change", e => {
+        state.project[k] = (k==="name"||k==="supply") ? e.target.value : Number(e.target.value);
+        save();
+      });
+    });
+    document.getElementById("loadPreset").addEventListener("change", e => {
+      const [lbl,w,cat,src] = e.target.value.split("|");
+      if (lbl!=="Custom") document.getElementById("loadLabel").value = lbl;
+      document.getElementById("loadWatts").value = w;
+      document.getElementById("loadCat").value = cat;
+      document.getElementById("loadSource").value = src;
+    });
+    document.getElementById("roomForm").addEventListener("submit", e => {
+      e.preventDefault(); const fd = new FormData(e.target);
+      const id = state.rooms.length ? Math.max(...state.rooms.map(r=>r.id))+1 : 1;
+      state.rooms.push({ id, name: fd.get("name"), floor: fd.get("floor"), distance: Number(fd.get("distance")), phase: ["R","Y","B"][state.rooms.length%3], loads: [] });
+      save(); e.target.reset();
+    });
+    document.getElementById("loadForm").addEventListener("submit", e => {
+      e.preventDefault(); const fd = new FormData(e.target);
+      const r = state.rooms.find(x=>x.id===Number(fd.get("roomId"))); if (!r) return;
+      r.loads.push({ id: Date.now(), label: fd.get("label"), qty: Number(fd.get("qty")), watts: Number(fd.get("watts")), category: document.getElementById("loadCat").value, source: document.getElementById("loadSource").value });
+      save(); document.getElementById("loadLabel").value = "";
+    });
+    window.setPhase = (id,ph)=>{ const r=state.rooms.find(x=>x.id===id); if(r){r.phase=ph;save();} };
+    window.delRoom = id=>{ state.rooms=state.rooms.filter(r=>r.id!==id); save(); };
+    window.delLoad = (rid,lid)=>{ const r=state.rooms.find(x=>x.id===rid); if(r){r.loads=r.loads.filter(l=>l.id!==lid);save();} };
+    window.toggleWay = way=>{ state.offWays = state.offWays.includes(way)?state.offWays.filter(w=>w!==way):[...state.offWays,way]; save(); };
+    document.getElementById("autoBalanceBtn").addEventListener("click", ()=>{
+      if (state.project.supply!=="3PH") return alert("3-Phase മോഡിൽ മാത്രമേ Balance Phases പ്രവർത്തിക്കൂ.");
+      const t={R:0,Y:0,B:0};
+      [...state.rooms].sort((a,b)=>b.loads.reduce((s,l)=>s+l.qty*l.watts,0)-a.loads.reduce((s,l)=>s+l.qty*l.watts,0)).forEach(r=>{
+        const p=Object.keys(t).reduce((a,b)=>t[a]<=t[b]?a:b); r.phase=p; t[p]+=r.loads.reduce((s,l)=>s+l.qty*l.watts,0);
+      });
+      save();
+    });
+    document.querySelectorAll("nav.tabs button").forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.remove("active"));
+        btn.classList.add("active");
+        const t=btn.dataset.tab;
+        ["rooms","circuits","board","sld","boq"].forEach(k=>document.getElementById(`tab-${k}`).classList.toggle("hidden",k!==t));
+      });
+    });
+    document.getElementById("exportBtn").addEventListener("click", ()=>{
+      const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}));
+      a.download="voltcraft-project.json"; a.click();
+    });
+    document.getElementById("csvBtn").addEventListener("click", ()=>{
+      const rows=[["Way","Room","Phase","Source","Watts","Amps","Breaker","Wire","Conduit","VDrop"]];
+      buildCircuits().forEach(c=>rows.push([c.way,c.roomName,c.phase,c.source,c.watts,c.amps.toFixed(1),`${c.breakerType} ${c.breakerAmps}A`,c.wire,c.conduit,c.vDrop.toFixed(2)]));
+      const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\n")],{type:"text/csv"}));
+      a.download="circuit-schedule.csv"; a.click();
+    });
+    document.getElementById("importInput").addEventListener("change", async e=>{
+      const f=e.target.files[0]; if(!f)return;
+      try{ const d=JSON.parse(await f.text()); if(Array.isArray(d.rooms)){state=d;save();} }catch{alert("JSON ശരിയല്ല.");}
+      e.target.value="";
+    });
+    document.getElementById("resetBtn").addEventListener("click", ()=>{
+      if(confirm("Reset to sample project?")){ state=structuredClone(DEFAULT_STATE); save(); }
+    });
+    render();
+  </script>
+</body>
+</html>
