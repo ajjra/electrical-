@@ -1,0 +1,207 @@
+{
+  "rooms": [
+    { "id": 1, "name": "Hall", "floor": 0 },
+    { "id": 2, "name": "Kitchen", "floor": 0 },
+    { "id": 3, "name": "Bedroom 1", "floor": 1 }
+  ],
+  "panels": [
+    { "id": 1, "code": "MAIN-DB", "name": "Main Distribution Board", "phase": "3PH", "rccb_ma": 30 },
+    { "id": 2, "code": "INV-DB", "name": "Inverter Backup DB", "phase": "1PH", "rccb_ma": 30 }
+  ],
+  "circuits": [
+    { "id": 1, "panel_id": 1, "room_id": 1, "way": "C1", "title": "Hall Lights & Fans", "phase": "R", "source": "INVERTER", "breaker": "MCB 10A C", "wire_mm2": 1.5 },
+    { "id": 2, "panel_id": 1, "room_id": 2, "way": "C2", "title": "Kitchen Sockets", "phase": "Y", "source": "GRID", "breaker": "RCBO 20A C", "wire_mm2": 2.5 },
+    { "id": 3, "panel_id": 1, "room_id": 3, "way": "C3", "title": "Bed-1 Split AC", "phase": "B", "source": "GRID", "breaker": "MCB 20A C", "wire_mm2": 4.0 }
+  ],
+  "appliances": [
+    { "id": 1, "circuit_id": 1, "name": "Ceiling Fans & LEDs", "watts": 350, "on_inverter": true },
+    { "id": 2, "circuit_id": 2, "name": "Fridge & Mixer", "watts": 1200, "on_inverter": false },
+    { "id": 3, "circuit_id": 3, "name": "1.5T Inverter AC", "watts": 1650, "on_inverter": false }
+  ]
+}
+<!doctype html>
+<html lang="ml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Home Electrical DB</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Home Electrical DB</h1>
+    <div class="actions">
+      <button id="exportBtn">JSON Export</button>
+      <label class="btn">
+        JSON Import <input type="file" id="importInput" accept=".json" hidden />
+      </label>
+      <button id="resetBtn">Reset</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="summary" id="summary"></section>
+
+    <section class="card">
+      <h2>പുതിയ സർക്യൂട്ട് ചേർക്കുക</h2>
+      <form id="circuitForm">
+        <input name="way" placeholder="Way (e.g. C4)" required />
+        <input name="title" placeholder="Title (e.g. Porch Light)" required />
+        <select name="phase">
+          <option value="R">R</option>
+          <option value="Y">Y</option>
+          <option value="B">B</option>
+          <option value="1PH">1PH</option>
+        </select>
+        <select name="source">
+          <option value="GRID">GRID</option>
+          <option value="INVERTER">INVERTER</option>
+          <option value="SOLAR">SOLAR</option>
+        </select>
+        <input name="breaker" placeholder="Breaker (e.g. MCB 16A C)" required />
+        <input name="wire_mm2" type="number" step="0.5" placeholder="Wire mm²" required />
+        <button type="submit">Add</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Circuits & Load Summary</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Way</th>
+            <th>Title</th>
+            <th>Phase</th>
+            <th>Source</th>
+            <th>Breaker</th>
+            <th>Wire</th>
+            <th>Est. Watts</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="circuitRows"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>body { font-family: system-ui, sans-serif; margin: 0; background: #f5f7fa; color: #1f2937; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 24px; background: #111827; color: #fff; }
+.actions, form { display: flex; flex-wrap: wrap; gap: 8px; }
+main { max-width: 1000px; margin: 24px auto; padding: 0 16px; display: grid; gap: 16px; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.stat, .card { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e5e7eb; }
+button, .btn, input, select { padding: 8px 10px; border-radius: 6px; border: 1px solid #cbd5e1; }
+button, .btn { background: #2563eb; color: #fff; border: none; cursor: pointer; }
+.danger { background: #dc2626; }
+
+const STORAGE_KEY = "home_electrical_db_v1";
+let db = null;
+
+async function loadDB() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    db = JSON.parse(saved);
+  } else {
+    const res = await fetch("./data/initial-db.json");
+    db = await res.json();
+    saveDB();
+  }
+  render();
+}
+
+function saveDB() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+}
+
+function circuitWatts(circuitId) {
+  return db.appliances
+    .filter(a => a.circuit_id === circuitId)
+    .reduce((sum, a) => sum + Number(a.watts || 0), 0);
+}
+
+function render() {
+  const totalWatts = db.appliances.reduce((s, a) => s + Number(a.watts || 0), 0);
+  const invWatts = db.appliances.filter(a => a.on_inverter).reduce((s, a) => s + Number(a.watts || 0), 0);
+
+  const phaseLoad = { R: 0, Y: 0, B: 0 };
+  for (const c of db.circuits) {
+    if (phaseLoad[c.phase] !== undefined) phaseLoad[c.phase] += circuitWatts(c.id);
+  }
+
+  document.getElementById("summary").innerHTML = `
+    <div class="stat"><strong>Total Load</strong><div>${totalWatts} W</div></div>
+    <div class="stat"><strong>Inverter Load</strong><div>${invWatts} W</div></div>
+    <div class="stat"><strong>Phase R / Y / B</strong><div>${phaseLoad.R}W / ${phaseLoad.Y}W / ${phaseLoad.B}W</div></div>
+    <div class="stat"><strong>Circuits</strong><div>${db.circuits.length}</div></div>
+  `;
+
+  const tbody = document.getElementById("circuitRows");
+  tbody.innerHTML = db.circuits.map(c => `
+    <tr>
+      <td>${c.way}</td>
+      <td>${c.title}</td>
+      <td>${c.phase}</td>
+      <td>${c.source}</td>
+      <td>${c.breaker}</td>
+      <td>${c.wire_mm2} mm²</td>
+      <td>${circuitWatts(c.id)} W</td>
+      <td><button class="danger" onclick="deleteCircuit(${c.id})">Del</button></td>
+    </tr>
+  `).join("");
+}
+
+window.deleteCircuit = (id) => {
+  db.circuits = db.circuits.filter(c => c.id !== id);
+  saveDB();
+  render();
+};
+
+document.getElementById("circuitForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const nextId = Math.max(0, ...db.circuits.map(c => c.id)) + 1;
+  db.circuits.push({
+    id: nextId,
+    panel_id: 1,
+    room_id: 1,
+    way: fd.get("way"),
+    title: fd.get("title"),
+    phase: fd.get("phase"),
+    source: fd.get("source"),
+    breaker: fd.get("breaker"),
+    wire_mm2: Number(fd.get("wire_mm2"))
+  });
+  saveDB();
+  render();
+  e.target.reset();
+});
+
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "home-electrical-db.json";
+  a.click();
+});
+
+document.getElementById("importInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  db = JSON.parse(await file.text());
+  saveDB();
+  render();
+});
+
+document.getElementById("resetBtn").addEventListener("click", async () => {
+  localStorage.removeItem(STORAGE_KEY);
+  const res = await fetch("./data/initial-db.json");
+  db = await res.json();
+  saveDB();
+  render();
+});
+
+loadDB();
